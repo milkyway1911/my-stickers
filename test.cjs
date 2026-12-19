@@ -11,7 +11,20 @@ async function run(url){
  const init=await rpc('initialize',{protocolVersion:'2025-06-18',capabilities:{},clientInfo:{name:'test',version:'1'}})
  assert.equal(init.protocolVersion,'2025-06-18')
  await rpc('notifications/initialized',{})
- assert.equal((await rpc('tools/list')).tools.length,3)
+ assert.ok(init.capabilities.resources)
+ assert.equal(init.serverInfo.version,'2.0.0')
+ const {tools}=await rpc('tools/list')
+ assert.equal(tools.length,3)
+ const card=tools.find(t=>t.name==='send_sticker')._meta
+ const uri=card.ui.resourceUri
+ assert.equal(uri,card['openai/outputTemplate'])
+ assert.equal((await rpc('resources/list')).resources[0].uri,uri)
+ const [resource]=(await rpc('resources/read',{uri})).contents
+ assert.equal(resource.mimeType,'text/html;profile=mcp-app')
+ assert.equal(resource.text.replaceAll('\r',''),require('./sticker-card').resource.text.replaceAll('\r',''))
+ assert.ok(resource.text.includes('ui/notifications/tool-result'))
+ assert.equal(tools.filter(t=>t._meta?.ui).length,1)
+ assert.deepEqual((await rpc('resources/templates/list')).resourceTemplates,[])
  const call=(name,args={})=>rpc('tools/call',{name,arguments:args})
  const items=JSON.parse((await call('list_stickers')).content[0].text)
  assert.equal(items.length,require('./catalog').length)
@@ -19,10 +32,13 @@ async function run(url){
   const a=await call('show_sticker',{id})
   assert.ok(a.content[0].text.endsWith('/'+id+'.png'))
   const b=await call('send_sticker',{id})
+  assert.equal(b.structuredContent.id,id)
+  assert.ok(a.content[0].text.endsWith(b.structuredContent.url))
+  assert.equal(b.content[0].mimeType,'image/png')
   assert.deepEqual(Buffer.from(b.content[0].data,'base64'),fs.readFileSync(id+'.png'))
  }
  for(const id of ['happy/9999','../catalog','https://example.com'])assert.ok((await call('send_sticker',{id})).isError)
- console.log('PASS',url,items.length,'images, links, invalid ids, MCP handshake')
+ console.log('PASS',url,init.serverInfo.version,uri,items.length,'images, links, invalid ids, MCP handshake')
 }
 if(process.argv[2])run(process.argv[2])
 else server.listen(0,'127.0.0.1',()=>run('http://127.0.0.1:'+server.address().port+'/mcp').finally(()=>server.close()))
