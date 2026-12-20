@@ -1,9 +1,10 @@
 const fs = require('node:fs')
 const items = require('../catalog')
+const oldIds = require('../legacy-paths.json')
 const card = require('../sticker-card')
 const versions = ['2025-11-25','2025-06-18','2025-03-26']
 const tools = [
-  ['list_stickers','列出可用的表情编号和中文含义。无需传入聊天内容。'],
+  ['list_stickers','列出每张表情的具体含义和唯一编号。按语境逐张匹配，不按情绪分组。无需传入聊天内容。'],
   ['show_sticker','按编号获取表情包原图链接。'],
   ['send_sticker','在当前对话中用内嵌卡片展示一张表情包。按 list_stickers 的语境标签选择 id，只传编号。无需重复贴图，保留简短的原图链接供不显示卡片的客户端使用。不会向其他人发消息。']
 ].map(([name,description],i)=>({
@@ -17,7 +18,7 @@ const tools = [
       'openai/toolInvocation/invoked':'小猫表情包'
     }
   } : {}),
-  inputSchema:{type:'object',additionalProperties:false,properties:i?{id:{type:'string',enum:items.map(x=>x.id)}}:{},required:i?['id']:[]}
+  inputSchema:{type:'object',additionalProperties:false,properties:i?{id:{type:'string',description:'从 list_stickers 返回的清单中选取完整 id，例如 stickers/8。'}}:{},required:i?['id']:[]}
 }))
 const text = text=>({type:'text',text})
 function call({name,arguments:args={}}) {
@@ -25,7 +26,9 @@ function call({name,arguments:args={}}) {
   if (name==='list_stickers' && !Object.keys(args).length)
     return {content:[text(JSON.stringify(items))]}
   if (!['show_sticker','send_sticker'].includes(name) || Object.keys(args).length!==1) return
-  const item=items.find(x=>x.id===args.id)
+  const oldIndex=oldIds.indexOf(args.id)
+  const id=oldIndex<0?args.id:'stickers/'+(oldIndex+1)
+  const item=items.find(x=>x.id===id)
   if (!item) return {isError:true,content:[text('没有这个编号，请重新查看列表。')]}
   const file=item.id+'.png'
   const url='https://raw.githubusercontent.com/milkyway1911/my-stickers/main/'+file
@@ -67,7 +70,7 @@ module.exports=async(req,res)=>{
   switch(msg.method){
     case 'initialize':return ok({
       protocolVersion:versions.includes(p.protocolVersion)?p.protocolVersion:versions[0],
-      capabilities:{tools:{},resources:{}},serverInfo:{name:'milkyway-stickers',version:'2.0.0'},
+      capabilities:{tools:{},resources:{}},serverInfo:{name:'milkyway-stickers',version:'2.1.0'},
       instructions:'需要表情包时，按 list_stickers 的含义选择编号，用 send_sticker 展示单张卡片。只传编号。show_sticker 仅用于索取链接。'
     })
     case 'ping':return ok({})

@@ -2,17 +2,18 @@
 <style>
 body{background:#fff8ed;color:#402c35;margin:auto;padding:24px;max-width:900px;font:16px system-ui}header{display:flex;align-items:center;justify-content:space-between}h1{font-size:clamp(21px,5vw,36px)}p{color:#805e54}button{border:none;font:inherit;background:#ffdc77;border-radius:24px;padding:10px 15px;color:inherit;cursor:pointer}input{font:inherit;width:100%;border:1px solid #e5cfc1;box-sizing:border-box;border-radius:14px;padding:14px;margin:10px 0 22px}main{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(41%,168px),1fr));gap:12px}a{display:block;background:white;border-radius:18px;text-align:center;text-decoration:none;color:inherit;padding:12px 8px;font-size:14px}img{width:90%;aspect-ratio:1;object-fit:contain;display:block;margin:auto auto 10px}small{color:#896859;display:block;margin-top:5px}</style>
 <header><h1>小猫和朋友们</h1><button disabled>随便挑一张</button></header>
-<p>点开看大图，长按保存到手机</p><input type=search placeholder="搜一搜，比如「委屈」或「摸头」" aria-label="搜索表情"><main>正在找小猫…</main>
+<p>按意思找表情，点开看大图，长按保存到手机</p><input type=search placeholder="搜一搜，比如「邪魅一笑」或「辛苦了」" aria-label="搜索表情"><main>正在找小猫…</main>
 <script>
 const box=document.querySelector('main'),search=document.querySelector('input'),btn=document.querySelector('button')
 fetch('/api/gallery').then(r=>r.json()).then(items=>{
  const show=()=>{
-  const list=items.filter(x=>(x.label+x.id).includes(search.value.trim().toLowerCase()))
+  const query=search.value.trim().split(/[，、,\s]+/).filter(Boolean)
+  const list=items.filter(x=>query.every(word=>x.label.includes(word)||Number(word)===Number(x.id.split('/')[1])))
   box.replaceChildren()
   if(!list.length)box.textContent='没找到，换个词试试吧'
   for(const {id,label} of list){
    const link=document.createElement('a'),img=new Image(),sub=document.createElement('small')
-   img.src=link.href='/'+id+'.png';img.alt=label;sub.textContent=id
+   img.src=link.href='/'+id+'.png';img.alt=label;sub.textContent='#'+id.split('/')[1].padStart(2,'0')
    link.append(img,label,sub);box.append(link)
   }
   btn.disabled=!list.length
